@@ -50,7 +50,9 @@ class Store:
         self.entries.append([key, kind, value, expires])
 
     def persist(self):
-        payload = json.dumps(self.entries, ensure_ascii=True, separators=(",", ":")).encode()
+        payload = json.dumps(
+            self.entries, ensure_ascii=True, separators=(",", ":")
+        ).encode()
         record = hashlib.sha256(payload).hexdigest().encode() + b" " + payload + b"\n"
         self.file.write(record)
         self.file.flush()
@@ -116,13 +118,19 @@ class Store:
         if cmd == "RANGE":
             if n != 2:
                 raise ValueError("expected start end")
-            return sorted(e[0] for e in self.entries
-                          if args[0] <= e[0] <= args[1] and self.find(e[0])), False
+            return sorted(
+                e[0]
+                for e in self.entries
+                if args[0] <= e[0] <= args[1] and self.find(e[0])
+            ), False
         one = ("GET", "DEL", "EXISTS", "TTL", "HGETALL", "INCR", "DECR")
         two = ("SET", "EXPIRE", "HGET", "LPUSH", "RPUSH")
         three = ("HSET", "LRANGE")
-        if not ((cmd in one and n == 1) or (cmd in two and n == 2)
-                or (cmd in three and n == 3)):
+        if not (
+            (cmd in one and n == 1)
+            or (cmd in two and n == 2)
+            or (cmd in three and n == 3)
+        ):
             raise ValueError("unknown command or wrong number of arguments")
         key = args[0]
         entry = self.find(key)
@@ -150,7 +158,11 @@ class Store:
         if cmd in ("INCR", "DECR"):
             self.typed(entry, "string")
             value = "0" if entry is None else entry[2]
-            if not value or not value.lstrip("-").isascii() or not value.lstrip("-").isdigit():
+            if (
+                not value
+                or not value.lstrip("-").isascii()
+                or not value.lstrip("-").isdigit()
+            ):
                 raise ValueError("value is not an integer")
             value = int(value) + (1 if cmd == "INCR" else -1)
             self.put(key, "string", str(value), None if entry is None else entry[3])
@@ -178,7 +190,7 @@ class Store:
                 start += len(values)
             if stop < 0:
                 stop += len(values)
-            return values[max(start, 0):stop + 1] if stop >= 0 else [], False
+            return values[max(start, 0) : stop + 1] if stop >= 0 else [], False
         if cmd == "LPUSH":
             values.insert(0, args[1])
         else:
