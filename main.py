@@ -8,6 +8,7 @@ from store import Store
 
 
 def main():
+    """Run the CLI and report fatal storage failures through standard error."""
     try:
         with_store()
     except (OSError, ValueError) as error:
@@ -17,6 +18,7 @@ def main():
 
 
 def with_store():
+    """Read commands until EOF or EXIT and emit Gradebot compatible responses."""
     db = Store()
     try:
         for line in sys.stdin:
@@ -25,10 +27,17 @@ def with_store():
                 if not tokens:
                     continue
                 result = db.execute(tokens)
+                command = tokens[0].upper()
+                if command in ("MGET", "LRANGE", "RANGE"):
+                    for value in result:
+                        print("" if value is None else str(value), flush=True)
+                    if command == "RANGE":
+                        print("END", flush=True)
+                    continue
                 if isinstance(result, list):
                     output = json.dumps(result, ensure_ascii=True)
                 elif result is None:
-                    output = "(nil)"
+                    output = ""
                 else:
                     output = str(result)
                 print(output, flush=True)
