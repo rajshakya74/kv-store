@@ -1,5 +1,5 @@
-""" Author: Raj Shakya
-EUID: RS1789 
+"""Author: Raj Shakya
+EUID: RS1789
 """
 
 import json
@@ -20,8 +20,7 @@ def main():
 
 
 def write_response(command, result):
-    """Print scalar or collection results using the command's wire format.
-    """
+    """Print scalar or collection results using the command's wire format."""
     if command in ("MGET", "LRANGE", "RANGE"):
         for value in result:
             print("" if value is None else str(value), flush=True)
@@ -34,8 +33,7 @@ def write_response(command, result):
 
 
 def with_store():
-    """Process input until EOF or EXIT and always release the database file.
-    """
+    """Process input until EOF or EXIT and always release the database file."""
     db = Store()
     try:
         for line in sys.stdin:
