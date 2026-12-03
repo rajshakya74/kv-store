@@ -72,6 +72,12 @@ class Store:
             raise ValueError("WRONGTYPE")
 
     def execute(self, tokens):
+        """Execute a command and persist successful writes.
+
+        Invalid commands restore the previous in memory state and raise
+        CommandError. Storage failures propagate to terminate the CLI.
+        Transaction writes remain buffered until COMMIT.
+        """
         if not tokens:
             return None
         previous = copy.deepcopy(self.entries)
