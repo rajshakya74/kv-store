@@ -35,6 +35,7 @@ class Store:
             self.file.close()
             raise
 
+    class CommandError(ValueError):
     def close(self):
         """Release the file without committing an active transaction."""
         self.file.close()
@@ -70,15 +71,14 @@ class Store:
             raise ValueError("WRONGTYPE")
 
     def execute(self, tokens):
-        """Validate first and restore memory if a command fails."""
         if not tokens:
             return None
         previous = copy.deepcopy(self.entries)
         try:
             result, changed = self.dispatch(tokens[0].upper(), tokens[1:])
-        except (ValueError, IndexError):
+        except ValueError as error:
             self.entries = previous
-            raise
+            raise CommandError(str(error)) from error
         if changed and self.backup is None:
             # I/O failures are fatal. Never acknowledge an unpersisted mutation.
             self.persist()
