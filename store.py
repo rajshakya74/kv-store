@@ -8,6 +8,8 @@ import os
 import time
 
 
+class CommandError(ValueError):
+    """A rejected user command that the CLI may report and recover from."""
 class Store:
     """Entries are [key, type, payload, absolute expiration or None]."""
 
@@ -35,7 +37,6 @@ class Store:
             self.file.close()
             raise
 
-    class CommandError(ValueError):
     def close(self):
         """Release the file without committing an active transaction."""
         self.file.close()
