@@ -12,6 +12,7 @@ class Store:
     """Entries are [key, type, payload, absolute expiration or None]."""
 
     def __init__(self, path="data.db", clock=time.time):
+        """Open the log and recover the last complete checksummed snapshot."""
         self.clock = clock
         self.entries = []
         self.backup = None
@@ -35,9 +36,11 @@ class Store:
             raise
 
     def close(self):
+        """Release the file without committing an active transaction."""
         self.file.close()
 
     def find(self, key):
+        """Scan the index and return a live entry or None."""
         for entry in self.entries:
             if entry[0] == key:
                 if entry[3] is not None and entry[3] <= self.clock():
@@ -46,10 +49,12 @@ class Store:
         return None
 
     def put(self, key, kind, value, expires=None):
+        """Replace a key with its type, payload and optional absolute expiry."""
         self.entries = [e for e in self.entries if e[0] != key]
         self.entries.append([key, kind, value, expires])
 
     def persist(self):
+        """Append and synchronize one snapshot before acknowledging success."""
         payload = json.dumps(
             self.entries, ensure_ascii=True, separators=(",", ":")
         ).encode()
@@ -60,6 +65,7 @@ class Store:
 
     @staticmethod
     def typed(entry, kind):
+        """Reject an existing entry whose type differs from the command type."""
         if entry is not None and entry[1] != kind:
             raise ValueError("WRONGTYPE")
 
@@ -79,6 +85,7 @@ class Store:
         return result
 
     def dispatch(self, cmd, args):
+        """Validate and execute a command, returning its result and write flag."""
         n = len(args)
         if cmd in ("BEGIN", "COMMIT", "ABORT", "FLUSHDB", "EXIT"):
             if n:
@@ -121,9 +128,11 @@ class Store:
             return sorted(
                 e[0]
                 for e in self.entries
-                if args[0] <= e[0] <= args[1] and self.find(e[0])
+                if (not args[0] or args[0] <= e[0])
+                and (not args[1] or e[0] <= args[1])
+                and self.find(e[0])
             ), False
-        one = ("GET", "DEL", "EXISTS", "TTL", "HGETALL", "INCR", "DECR")
+        one = ("GET", "DEL", "EXISTS", "TTL", "HGETALL", "INCR", "DECR", "LPOP")
         two = ("SET", "EXPIRE", "HGET", "LPUSH", "RPUSH")
         three = ("HSET", "LRANGE")
         if not (
@@ -184,6 +193,15 @@ class Store:
             return int(is_new), True
         self.typed(entry, "list")
         values = [] if entry is None else entry[2]
+        if cmd == "LPOP":
+            if not values:
+                return None, False
+            value = values.pop(0)
+            if values:
+                self.put(key, "list", values, entry[3])
+            else:
+                self.entries = [e for e in self.entries if e[0] != key]
+            return value, True
         if cmd == "LRANGE":
             start, stop = int(args[1]), int(args[2])
             if start < 0:
